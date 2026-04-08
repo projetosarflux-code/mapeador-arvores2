@@ -1,0 +1,242 @@
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --g:#1D9E75;--gd:#0F6E56;--gl:#E1F5EE;--gt:#3B6D11;
+  --bg:var(--color-background-primary);--bg2:var(--color-background-secondary);
+  --tx:var(--color-text-primary);--tx2:var(--color-text-secondary);
+  --br:var(--color-border-tertiary);--r:10px;--rl:14px;
+}
+.wrap{font-family:var(--font-sans);padding:0 0 1rem;}
+.hdr{text-align:center;padding:1.1rem 0 1rem;}
+.hdr h1{font-size:20px;font-weight:500;color:var(--tx);}
+.hdr p{font-size:13px;color:var(--tx2);margin-top:3px;}
+.sbar{display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--bg);border:0.5px solid var(--br);border-radius:var(--r);margin:0 0 10px;font-size:13px;color:var(--tx2);}
+.dot{width:8px;height:8px;border-radius:50%;background:#aaa;flex-shrink:0;}
+.dot.ok{background:#639922;}.dot.err{background:#E24B4A;}.dot.spin{background:#BA7517;animation:pu 1s infinite;}
+@keyframes pu{0%,100%{opacity:1}50%{opacity:.35}}
+.tabs{display:flex;background:var(--bg);border:0.5px solid var(--br);border-radius:var(--r);margin-bottom:10px;overflow:hidden;}
+.tab{flex:1;padding:11px 4px;text-align:center;font-size:13px;cursor:pointer;color:var(--tx2);background:none;border:none;font-family:var(--font-sans);font-weight:400;}
+.tab.on{color:var(--gd);font-weight:500;background:var(--gl);}
+#map{width:100%;height:320px;border-radius:var(--rl);border:0.5px solid var(--br);margin-bottom:10px;z-index:0;}
+.crow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+.cf{background:var(--bg2);border-radius:var(--r);padding:9px 12px;}
+.cf small{display:block;font-size:11px;color:var(--tx2);margin-bottom:2px;}
+.cf strong{font-size:14px;font-weight:500;color:var(--tx);}
+.card{background:var(--bg);border:0.5px solid var(--br);border-radius:var(--rl);padding:1rem 1.1rem;margin-bottom:10px;}
+.card h2{font-size:15px;font-weight:500;color:var(--tx);margin-bottom:12px;}
+.fl{margin-bottom:11px;}
+.fl label{display:block;font-size:12px;color:var(--tx2);margin-bottom:4px;}
+.fl input,.fl select,.fl textarea{width:100%;padding:10px 11px;border:0.5px solid var(--br);border-radius:var(--r);font-size:15px;color:var(--tx);background:var(--bg2);font-family:var(--font-sans);outline:none;-webkit-appearance:none;}
+.fl textarea{height:68px;resize:none;}
+.fl input:focus,.fl select:focus,.fl textarea:focus{border-color:var(--g);}
+.btn{width:100%;padding:13px;border-radius:var(--r);font-size:15px;font-weight:500;cursor:pointer;font-family:var(--font-sans);border:none;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-p{background:var(--g);color:#fff;margin-top:4px;}
+.btn-p:hover{background:var(--gd);}
+.btn-p:disabled{background:var(--bg2);color:var(--tx2);cursor:not-allowed;}
+.btn-o{background:transparent;border:1.5px solid var(--g);color:var(--g);margin-bottom:10px;}
+.btn-o:hover{background:var(--gl);}
+.tc{background:var(--bg);border:0.5px solid var(--br);border-radius:var(--rl);padding:.85rem 1rem;margin-bottom:8px;display:flex;align-items:flex-start;gap:11px;}
+.tic{width:40px;height:40px;border-radius:var(--r);background:var(--gl);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.ti{flex:1;min-width:0;}
+.tn{font-size:15px;font-weight:500;color:var(--tx);}
+.ts{font-size:12px;color:var(--tx2);font-style:italic;}
+.tm{font-size:11px;color:var(--tx2);margin-top:2px;}
+.bdg{font-size:11px;padding:3px 9px;border-radius:999px;white-space:nowrap;}
+.bg{background:#EAF3DE;color:#3B6D11;}.ba{background:#FAEEDA;color:#633806;}.br2{background:#FCEBEB;color:#791F1F;}.bgy{background:#F1EFE8;color:#444441;}
+.xbtn{background:none;border:none;cursor:pointer;color:var(--tx2);font-size:18px;line-height:1;padding:2px 4px;}
+.xbtn:hover{color:#E24B4A;}
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--tx2);font-size:14px;line-height:1.7;}
+.toast{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#173404;color:#C0DD97;padding:10px 20px;border-radius:var(--r);font-size:13px;font-weight:500;opacity:0;transition:opacity .25s;pointer-events:none;z-index:999;white-space:nowrap;}
+.toast.show{opacity:1;}
+.lnk{font-size:12px;color:var(--g);text-decoration:none;}
+</style>
+
+<div class="wrap" style="position:relative;">
+  <div class="hdr">
+    <h1>🌳 Mapeador de árvores</h1>
+    <p>Registre e localize árvores com GPS</p>
+  </div>
+
+  <div class="sbar">
+    <div class="dot spin" id="dot"></div>
+    <span id="gst">Aguardando permissão de localização...</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" onclick="showTab('r')">📍 Registrar</button>
+    <button class="tab" onclick="showTab('l')">📋 Lista</button>
+    <button class="tab" onclick="showTab('m')">🗺️ Mapa</button>
+  </div>
+
+  <div id="t-r">
+    <div id="map"></div>
+    <div class="crow">
+      <div class="cf"><small>Latitude</small><strong id="latd">—</strong></div>
+      <div class="cf"><small>Longitude</small><strong id="lngd">—</strong></div>
+    </div>
+    <button class="btn btn-o" onclick="locate()">📍 Atualizar posição</button>
+    <div class="card">
+      <h2>Dados da árvore</h2>
+      <div class="fl"><label>Nome popular *</label><input id="tn" type="text" placeholder="Ex: Ipê-amarelo"/></div>
+      <div class="fl"><label>Espécie (opcional)</label><input id="ts" type="text" placeholder="Ex: Handroanthus albus"/></div>
+      <div class="fl"><label>Condição</label>
+        <select id="tc2">
+          <option>Saudável</option><option>Regular</option><option>Doente</option><option>Seco</option><option>Poda necessária</option>
+        </select>
+      </div>
+      <div class="fl"><label>Observações</label><textarea id="tnote" placeholder="Tamanho, características especiais..."></textarea></div>
+      <button class="btn btn-p" id="sbtn" onclick="saveTree()" disabled>🌱 Marcar esta árvore</button>
+    </div>
+  </div>
+
+  <div id="t-l" style="display:none">
+    <div id="listview"></div>
+  </div>
+
+  <div id="t-m" style="display:none">
+    <div class="card" style="text-align:center;">
+      <p style="font-size:13px;color:var(--tx2);margin-bottom:10px;">Abrir todos os pontos no Google Maps</p>
+      <button class="btn btn-p" style="width:auto;padding:11px 28px;" onclick="openMaps()">🗺️ Abrir no Google Maps</button>
+    </div>
+    <div id="maplistview"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+let lat=null,lng=null,map=null,myMarker=null,treeLayer=null;
+let trees=[];try{trees=JSON.parse(localStorage.getItem('tv1')||'[]');}catch(e){}
+
+function bdg(c){return{Saudável:'bg',Regular:'ba',Doente:'br2',Seco:'bgy','Poda necessária':'ba'}[c]||'bg';}
+
+function showTab(t){
+  ['r','l','m'].forEach((x,i)=>{
+    document.getElementById('t-'+x).style.display=x===t?'':'none';
+    document.querySelectorAll('.tab')[i].classList.toggle('on',x===t);
+  });
+  if(t==='l')renderList();
+  if(t==='m')renderMapList();
+  if(t==='r'&&map)setTimeout(()=>map.invalidateSize(),100);
+}
+
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg;el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2500);
+}
+
+function initMap(lt,ln){
+  if(!map){
+    map=L.map('map',{zoomControl:true,attributionControl:false}).setView([lt,ln],17);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+    treeLayer=L.layerGroup().addTo(map);
+  } else {
+    map.setView([lt,ln],17);
+  }
+  if(myMarker)map.removeLayer(myMarker);
+  const icon=L.divIcon({html:`<div style="width:18px;height:18px;border-radius:50%;background:#1D9E75;border:3px solid white;box-shadow:0 0 0 2px #1D9E75;"></div>`,iconSize:[18,18],iconAnchor:[9,9],className:''});
+  myMarker=L.marker([lt,ln],{icon}).addTo(map).bindPopup('Você está aqui').openPopup();
+  refreshTreeMarkers();
+}
+
+function refreshTreeMarkers(){
+  if(!treeLayer)return;
+  treeLayer.clearLayers();
+  trees.forEach(t=>{
+    const icon=L.divIcon({html:`<div style="background:#0F6E56;color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid white;">🌳</div>`,iconSize:[28,28],iconAnchor:[14,14],className:''});
+    L.marker([t.lat,t.lng],{icon}).addTo(treeLayer)
+      .bindPopup(`<b>${t.name}</b>${t.species?'<br><i>'+t.species+'</i>':''}<br>${t.condition}<br><small>${t.date}</small>`);
+  });
+}
+
+function locate(){
+  const dot=document.getElementById('dot'),st=document.getElementById('gst');
+  dot.className='dot spin';st.textContent='Obtendo localização...';
+  if(!navigator.geolocation){dot.className='dot err';st.textContent='GPS não disponível';return;}
+  navigator.geolocation.getCurrentPosition(p=>{
+    lat=p.coords.latitude;lng=p.coords.longitude;
+    const acc=Math.round(p.coords.accuracy);
+    dot.className='dot ok';
+    st.textContent=`Localização obtida · ±${acc}m de precisão`;
+    document.getElementById('latd').textContent=lat.toFixed(6);
+    document.getElementById('lngd').textContent=lng.toFixed(6);
+    document.getElementById('sbtn').disabled=false;
+    initMap(lat,lng);
+  },err=>{
+    dot.className='dot err';
+    st.textContent=['','Permissão negada','Sinal GPS fraco','Tempo esgotado'][err.code]||'Erro de GPS';
+  },{enableHighAccuracy:true,timeout:12000});
+}
+
+function saveTree(){
+  if(!lat||!lng)return;
+  const name=document.getElementById('tn').value.trim();
+  if(!name){toast('Informe o nome da árvore');return;}
+  const tree={id:Date.now(),name,species:document.getElementById('ts').value.trim(),
+    condition:document.getElementById('tc2').value,notes:document.getElementById('tnote').value.trim(),
+    lat,lng,date:new Date().toLocaleDateString('pt-BR'),
+    time:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+  trees.unshift(tree);
+  try{localStorage.setItem('tv1',JSON.stringify(trees));}catch(e){}
+  document.getElementById('tn').value='';
+  document.getElementById('ts').value='';
+  document.getElementById('tnote').value='';
+  document.getElementById('tc2').value='Saudável';
+  refreshTreeMarkers();
+  toast('🌳 Árvore registrada!');
+}
+
+function delTree(id){
+  trees=trees.filter(t=>t.id!==id);
+  try{localStorage.setItem('tv1',JSON.stringify(trees));}catch(e){}
+  refreshTreeMarkers();renderList();renderMapList();
+}
+
+function renderList(){
+  const c=document.getElementById('listview');
+  if(!trees.length){c.innerHTML='<div class="empty">🌱<br>Nenhuma árvore registrada.<br>Vá para "Registrar" para começar.</div>';return;}
+  c.innerHTML=`<p style="font-size:13px;color:var(--tx2);margin-bottom:10px;">${trees.length} árvore${trees.length!==1?'s':''} registrada${trees.length!==1?'s':''}</p>`+
+  trees.map(t=>`<div class="tc">
+    <div class="tic">🌳</div>
+    <div class="ti">
+      <div class="tn">${t.name}</div>
+      ${t.species?`<div class="ts">${t.species}</div>`:''}
+      <div class="tm">${t.date} ${t.time}</div>
+      <div class="tm">${t.lat.toFixed(5)}, ${t.lng.toFixed(5)}</div>
+      ${t.notes?`<div class="tm" style="font-style:italic">"${t.notes}"</div>`:''}
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;">
+      <span class="bdg ${bdg(t.condition)}">${t.condition}</span>
+      <a href="https://maps.google.com/?q=${t.lat},${t.lng}" target="_blank" class="lnk">📍 Ver</a>
+      <button class="xbtn" onclick="delTree(${t.id})">×</button>
+    </div>
+  </div>`).join('');
+}
+
+function renderMapList(){
+  const c=document.getElementById('maplistview');
+  if(!trees.length){c.innerHTML='<div class="empty">🗺️<br>Registre árvores para ver os pontos.</div>';return;}
+  c.innerHTML=trees.map(t=>`
+    <div style="background:var(--bg);border:0.5px solid var(--br);border-radius:var(--r);padding:10px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <div style="font-size:14px;font-weight:500;color:var(--tx);">🌳 ${t.name}</div>
+        <div style="font-size:12px;color:var(--tx2);">${t.lat.toFixed(5)}, ${t.lng.toFixed(5)} · ${t.date}</div>
+      </div>
+      <a href="https://maps.google.com/?q=${t.lat},${t.lng}" target="_blank" style="font-size:12px;background:var(--gl);color:var(--gd);padding:7px 13px;border-radius:var(--r);text-decoration:none;font-weight:500;white-space:nowrap;">Abrir ↗</a>
+    </div>`).join('');
+}
+
+function openMaps(){
+  if(!trees.length){toast('Nenhuma árvore registrada');return;}
+  if(trees.length===1){window.open(`https://maps.google.com/?q=${trees[0].lat},${trees[0].lng}`);return;}
+  const mid=trees.slice(1,-1).map(t=>`${t.lat},${t.lng}`).join('|');
+  window.open(`https://maps.google.com/maps/dir/${trees[0].lat},${trees[0].lng}/${mid?mid+'/':''}${trees[trees.length-1].lat},${trees[trees.length-1].lng}`);
+}
+
+locate();
+</script>
